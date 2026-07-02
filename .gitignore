@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# macOS
+.DS_Store
+*.xcworkspace/
+xcuserdata/
+
+# env
+.env
+.env.*
+
+# Build
+dist/
+build/
