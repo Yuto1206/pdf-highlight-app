@@ -174,7 +174,7 @@
     <span class="logo">🩺</span>
     <div>
       <h1>身体診察 ランダム出題</h1>
-      <p>カテゴリを選ぶと、出題項目を3つランダムに表示します</p>
+      <p>カテゴリを選ぶと、出題項目を4つランダムに表示します</p>
     </div>
   </div>
 </header>
@@ -351,7 +351,7 @@
       pool = category.items;
     }
 
-    const picked = pickRandomKeepOrder(pool, Math.min(3, pool.length));
+    const picked = pickRandomKeepOrder(pool, Math.min(4, pool.length));
     renderResult(picked, posture);
   }
 
