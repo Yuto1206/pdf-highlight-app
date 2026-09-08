@@ -53,6 +53,11 @@ def extract(pdf_bytes: bytes) -> List[PageData]:
     return pages
 
 
+def count_pages(pdf_bytes: bytes) -> int:
+    with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
+        return len(pdf.pages)
+
+
 def page_to_png_bytes(pdf_bytes: bytes, page_index: int, dpi: int = 150) -> bytes:
     """指定ページをPNG画像に変換（手書きOCR用）。"""
     import fitz

@@ -1,15 +1,17 @@
 from __future__ import annotations
 import asyncio
+import datetime
 import json
+import os
 import uuid
 from pathlib import Path
 from typing import Dict, List
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from pdf_extractor import PageData, extract, is_text_pdf, page_to_png_bytes
+from pdf_extractor import PageData, count_pages, extract, is_text_pdf, page_to_png_bytes
 from ai_matcher import (
     MatchResult,
     extract_all_keywords,
@@ -37,6 +39,29 @@ DEFAULT_TIERS = [
     {"min_count": 5, "color": "#FF7373"},
 ]
 
+# 認証・DBなしの暫定コスト上限（ceo/tasks.md 参照）。Render再起動でリセットされる想定。
+MAX_PAGES_PER_JOB = int(os.environ.get("MAX_PAGES_PER_JOB", "60"))
+DAILY_PAGE_BUDGET = int(os.environ.get("DAILY_PAGE_BUDGET", "300"))
+MAX_JOBS_PER_IP_PER_DAY = int(os.environ.get("MAX_JOBS_PER_IP_PER_DAY", "5"))
+
+_usage = {"date": None, "pages_used": 0, "ip_job_counts": {}}
+
+
+def _check_and_reserve_usage(client_ip: str, page_count: int) -> None:
+    today = datetime.date.today().isoformat()
+    if _usage["date"] != today:
+        _usage["date"] = today
+        _usage["pages_used"] = 0
+        _usage["ip_job_counts"] = {}
+
+    if _usage["ip_job_counts"].get(client_ip, 0) >= MAX_JOBS_PER_IP_PER_DAY:
+        raise HTTPException(status_code=429, detail="本日の利用回数上限に達しました。明日また試してください。")
+    if _usage["pages_used"] + page_count > DAILY_PAGE_BUDGET:
+        raise HTTPException(status_code=429, detail="本日のサービス全体の利用上限に達しました。明日また試してください。")
+
+    _usage["ip_job_counts"][client_ip] = _usage["ip_job_counts"].get(client_ip, 0) + 1
+    _usage["pages_used"] += page_count
+
 
 def _hex_to_rgb(hex_color: str):
     h = hex_color.lstrip("#")
@@ -56,6 +81,7 @@ def index():
 
 @app.post("/process")
 async def start_process(
+    request: Request,
     textbook: UploadFile = File(...),
     resumes: List[UploadFile] = File(...),
     tiers: str = Form(default=json.dumps(DEFAULT_TIERS)),
@@ -73,6 +99,16 @@ async def start_process(
         raise HTTPException(status_code=422, detail="ティア設定の形式が正しくありません。")
 
     resume_bytes_list = [await r.read() for r in resumes]
+
+    total_pages = count_pages(textbook_bytes) + sum(count_pages(rb) for rb in resume_bytes_list)
+    if total_pages > MAX_PAGES_PER_JOB:
+        raise HTTPException(
+            status_code=422,
+            detail=f"ページ数が上限（{MAX_PAGES_PER_JOB}ページ）を超えています。教科書・レジュメの合計ページ数を減らしてください。",
+        )
+    client_ip = request.client.host if request.client else "unknown"
+    _check_and_reserve_usage(client_ip, total_pages)
+
     job_id = str(uuid.uuid4())
     queue: asyncio.Queue = asyncio.Queue()
     _jobs[job_id] = {"queue": queue, "result": None, "error": None}
