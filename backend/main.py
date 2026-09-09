@@ -40,8 +40,8 @@ DEFAULT_TIERS = [
 ]
 
 # 認証・DBなしの暫定コスト上限（ceo/tasks.md 参照）。Render再起動でリセットされる想定。
-MAX_PAGES_PER_JOB = int(os.environ.get("MAX_PAGES_PER_JOB", "60"))
-DAILY_PAGE_BUDGET = int(os.environ.get("DAILY_PAGE_BUDGET", "300"))
+MAX_PAGES_PER_JOB = int(os.environ.get("MAX_PAGES_PER_JOB", "250"))
+DAILY_PAGE_BUDGET = int(os.environ.get("DAILY_PAGE_BUDGET", "600"))
 MAX_JOBS_PER_IP_PER_DAY = int(os.environ.get("MAX_JOBS_PER_IP_PER_DAY", "5"))
 
 _usage = {"date": None, "pages_used": 0, "ip_job_counts": {}}
